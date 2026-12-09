@@ -260,11 +260,12 @@ def do_answer(role, choice, puzzle_id=None):
         key = "p1RemainingMs" if role == "p1" else "p2RemainingMs"
         STATE[key] = max(0, STATE[key] - elapsed)
 
-        try:
-            choice_int = int(choice)
-            choices = puzzle.get("choices", [])
-            if 0 <= choice_int < len(choices):
-                chosen = choices[choice_int]
+        # Only a real integer slot counts; int() would also accept True,
+        # 2.7 and "3".
+        choices = puzzle.get("choices", [])
+        if isinstance(choice, int) and not isinstance(choice, bool):
+            if 0 <= choice < len(choices):
+                chosen = choices[choice]
                 current_missing = get_current_missing_index(puzzle)
                 # shape type must match too: a decoy borrowed from another
                 # shape can share the right piece index.
@@ -272,7 +273,7 @@ def do_answer(role, choice, puzzle_id=None):
                            and chosen.get("pieceIndex") == current_missing)
             else:
                 correct = False
-        except (TypeError, ValueError):
+        else:
             correct = False
 
         if not correct:
@@ -640,13 +641,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
       readySub.textContent = myRole === 'p1' ? "Both players are in. Tap Start when you're ready to move first." : "Both players are in. Your opponent will tap Start.";
       stopTicking();
     } else if (state.status === 'active') {
-      if (!myRole) { showScreen('claiming'); return; }
+      if (!myRole) { showScreen('claiming'); attemptJoin(); return; }
       showScreen('game');
       renderPuzzle(state);
       renderWatch(state);
       startTicking();
     } else if (state.status === 'gameover') {
-      if (!myRole) { showScreen('claiming'); return; }
+      if (!myRole) { showScreen('claiming'); attemptJoin(); return; }
       showScreen('game');
       stopTicking();
       puzzleArea.classList.remove('show');
@@ -950,6 +951,8 @@ def host_allowed(host_header):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 10  # a stalled connection mustn't hold a server thread forever
+
     def _send(self, body, content_type, code=200, extra=None):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
@@ -1052,7 +1055,12 @@ def lan_ip():
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    try:
+        port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+        if not 0 < port < 65536:
+            raise ValueError
+    except ValueError:
+        sys.exit("Usage: python3 duel_clock_server.py [port]  (port 1-65535)")
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     ip = lan_ip()
     print("Time Duel is running.")

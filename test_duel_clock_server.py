@@ -227,6 +227,17 @@ class TestGameFlow(unittest.TestCase):
         self.assertLess(p1_remaining, p1_before - 1000)
         self.assertEqual(result["activePlayer"], "p1")
 
+    def test_non_integer_choice_counts_as_wrong(self):
+        srv.do_join()
+        srv.do_join()
+        puzzle = srv.do_start()[0]["puzzle"]
+        current_missing = srv.get_current_missing_index(puzzle)
+        right = next(i for i, c in enumerate(puzzle["choices"])
+                     if c["pieceIndex"] == current_missing and c["shapeType"] == puzzle["shapeType"])
+        result, _ = srv.do_answer("p1", float(right))
+        self.assertEqual(result["activePlayer"], "p1")
+        self.assertEqual(result["p1Misses"], 1)
+
     def test_answer_when_not_active_player(self):
         srv.do_join()
         srv.do_join()
