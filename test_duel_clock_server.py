@@ -228,7 +228,9 @@ class TestGameFlow(unittest.TestCase):
         self.assertEqual(result["activePlayer"], "p1")
 
     def test_non_integer_choice_counts_as_wrong(self):
-        puzzle = srv.STATE["puzzle"]
+        srv.do_join()
+        srv.do_join()
+        puzzle = srv.do_start()[0]["puzzle"]
         current_missing = srv.get_current_missing_index(puzzle)
         right = next(i for i, c in enumerate(puzzle["choices"])
                      if c["pieceIndex"] == current_missing and c["shapeType"] == puzzle["shapeType"])
